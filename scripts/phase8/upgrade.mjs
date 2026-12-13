@@ -1,0 +1,5 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+const read=p=>JSON.parse(readFileSync(p,'utf8'));const pkg=read('package.json'),lock=read('package-lock.json');if(pkg.name!=='enterprisex'||!['0.7.0','0.8.0'].includes(pkg.version)||lock.name!==pkg.name)throw Error('Phase 7 required');
+pkg.version='0.8.0';Object.assign(pkg.scripts,{'test:phase8':'node --test scripts/phase8/phase8.test.mjs','ops:integrity':'node scripts/phase8/run.mjs audit','ops:incident-drill':'node scripts/phase8/run.mjs drill'});
+if(typeof pkg.scripts['test:unit:all']!=='string')throw Error('Phase 6 test command missing');if(!pkg.scripts['test:unit:all'].includes('test:phase8'))pkg.scripts['test:unit:all']+=' && npm run test:phase8';lock.version=pkg.version;if(lock.packages?.[''])lock.packages[''].version=pkg.version;
+for(const [path,data] of [['package.json',pkg],['package-lock.json',lock]])writeFileSync(path,JSON.stringify(data,null,2)+'\n');console.log('Phase 8 installed. Existing dependencies and CI settings preserved.');

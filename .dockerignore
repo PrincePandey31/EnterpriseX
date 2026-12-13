@@ -28,3 +28,7 @@ backups/
 *.dump
 
 *.dump.sha256
+
+artifacts/phase8/
+
+.phase-backups/

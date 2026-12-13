@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {audit,checks,summarize} from './integrity.mjs';
+import {assertTemporary,replaceDatabase,incidentSummary} from './common.mjs';
+const zeros=()=>Object.fromEntries(Object.keys(checks).map(k=>[k,0]));
+test('audit passes only when every check is clean',()=>assert.equal(summarize(zeros()).status,'PASS'));
+test('one unbalanced journal fails overall audit',()=>assert.equal(summarize({...zeros(),unbalancedJournals:1}).status,'FAIL'));
+test('missing or nonnumeric results cannot pass',()=>{assert.throws(()=>summarize({}));assert.throws(()=>summarize({...zeros(),duplicateInvoices:'0'}));});
+test('audit executes each named query and reports failures',async()=>{let calls=0;const result=await audit({query:async sql=>{calls++;return {rows:[{count:sql===checks.negativeStockGroups?'2':'0'}]};}});assert.equal(calls,Object.keys(checks).length);assert.equal(result.status,'FAIL');assert.equal(result.counts.negativeStockGroups,2);});
+test('temporary database guard refuses actual and malformed names',()=>{for(const name of ['enterprisex','postgres','erp_drill_123','erp_drill_0000000000000000;DROP'])assert.throws(()=>assertTemporary(name));assert.equal(assertTemporary('erp_drill_0000000000000000'),'erp_drill_0000000000000000');});
+test('replaceDatabase keeps original endpoint and isolates pathname',()=>{const url=new URL(replaceDatabase('postgresql://enterprisex:secret@postgres:5432/enterprisex','erp_drill_0123456789abcdef'));assert.equal(url.pathname,'/erp_drill_0123456789abcdef');assert.equal(url.hostname,'postgres');assert.throws(()=>replaceDatabase('postgresql://u:p@other:5432/enterprisex','erp_drill_0123456789abcdef'));assert.throws(()=>replaceDatabase('postgresql://u:p@postgres:5432/postgres','erp_drill_0123456789abcdef'));});
+test('failed or empty drill does not claim success',()=>{assert.equal(incidentSummary([]).status,'FAIL');assert.equal(incidentSummary([{status:'PASS'},{status:'FAIL'}]).status,'FAIL');assert.equal(incidentSummary([{status:'PASS'}]).passed,1);});
