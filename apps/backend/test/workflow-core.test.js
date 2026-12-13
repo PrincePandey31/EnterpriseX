@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assertScope,requireRole,lineTotal,issueCost,checkMatch,nextRetry,agentTransition} from '../src/modules/workflow/core.js';
+import {previewAccountingCsv,toolSchemas} from '../src/modules/workflow/integrations.js';
+const lines=[{product_id:'p1',quantity:3,unit_minor:'101'}];
+test('integer minor units and matching receipt',()=>{assert.equal(lineTotal(lines),303n);checkMatch({total_minor:'303'},lines,[{product_id:'p1',quantity:3}],'303');});
+test('invoice amount and quantity mismatches rejected',()=>{assert.throws(()=>checkMatch({total_minor:'303'},lines,[{product_id:'p1',quantity:3}],'302'),/INVOICE_AMOUNT_MISMATCH/);assert.throws(()=>checkMatch({total_minor:'303'},lines,[{product_id:'p1',quantity:2}],'303'),/RECEIPT_MISMATCH/);});
+test('duplicate product and empty order rejected',()=>{assert.throws(()=>lineTotal([...lines,...lines]),/INVALID_ORDER_LINES/);assert.throws(()=>lineTotal([]),/EMPTY_ORDER/);});
+test('moving weighted average conserves value including final issue',()=>{const a=issueCost(2,3,100);assert.equal(a,67n);assert.equal(a+issueCost(1,1,100n-a),100n);assert.equal(issueCost(1,2,0),0n);});
+test('negative stock denied',()=>assert.throws(()=>issueCost(4,3,100),/INSUFFICIENT_STOCK/));
+test('authorization denies cross-tenant and warehouse scope',()=>{const a={role:'warehouse',org_id:'a',branch_id:'b',warehouse_id:'w'};assertScope(a,{...a},'warehouse');assert.throws(()=>assertScope(a,{...a,org_id:'other'},'warehouse'),/NOT_FOUND/);assert.throws(()=>assertScope(a,{...a,warehouse_id:'other'},'warehouse'),/NOT_FOUND/);assert.throws(()=>requireRole(a,['finance']),/FORBIDDEN/);});
+test('agent requires explicit decision and cannot transition twice',()=>{assert.equal(agentTransition('AWAITING_APPROVAL','approve'),'COMPLETED');assert.equal(agentTransition('AWAITING_APPROVAL','reject'),'REJECTED');assert.throws(()=>agentTransition('COMPLETED','approve'),/AGENT_ALREADY_DECIDED/);assert.throws(()=>agentTransition('AWAITING_APPROVAL','execute'),/INVALID_DECISION/);});
+test('outbox retries bounded to three attempts',()=>{assert.equal(nextRetry(1,true),'PENDING');assert.equal(nextRetry(2,true),'PENDING');assert.equal(nextRetry(3,true),'FAILED');assert.equal(nextRetry(1,false),'DELIVERED');});
+test('CSV validates rows, rejects duplicates and formulas',()=>{assert.deepEqual(previewAccountingCsv('reference,amount_minor\nDEMO-1,100'),[{reference:'DEMO-1',amountMinor:'100'}]);for(const csv of ['reference,amount_minor\nX,0','reference,amount_minor\nX,100\nX,100','reference,amount_minor\n=1,100','reference,amount_minor\nX,1.5'])assert.throws(()=>previewAccountingCsv(csv));});
+test('tools expose only allowlisted read and proposal contracts',()=>{assert.deepEqual(toolSchemas.map(x=>x.name),['inspect_purchase','propose_receipt']);assert.ok(toolSchemas.every(x=>x.inputSchema.additionalProperties===false));});

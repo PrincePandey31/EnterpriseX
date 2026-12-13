@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: integer minor units and matching receipt
+ok 1 - integer minor units and matching receipt
+  ---
+  duration_ms: 14.403928
+  type: 'test'
+  ...
+# Subtest: invoice amount and quantity mismatches rejected
+ok 2 - invoice amount and quantity mismatches rejected
+  ---
+  duration_ms: 0.69371
+  type: 'test'
+  ...
+# Subtest: duplicate product and empty order rejected
+ok 3 - duplicate product and empty order rejected
+  ---
+  duration_ms: 0.991783
+  type: 'test'
+  ...
+# Subtest: moving weighted average conserves value including final issue
+ok 4 - moving weighted average conserves value including final issue
+  ---
+  duration_ms: 0.184684
+  type: 'test'
+  ...
+# Subtest: negative stock denied
+ok 5 - negative stock denied
+  ---
+  duration_ms: 0.189431
+  type: 'test'
+  ...
+# Subtest: authorization denies cross-tenant and warehouse scope
+ok 6 - authorization denies cross-tenant and warehouse scope
+  ---
+  duration_ms: 1.203467
+  type: 'test'
+  ...
+# Subtest: agent requires explicit decision and cannot transition twice
+ok 7 - agent requires explicit decision and cannot transition twice
+  ---
+  duration_ms: 0.374086
+  type: 'test'
+  ...
+# Subtest: outbox retries bounded to three attempts
+ok 8 - outbox retries bounded to three attempts
+  ---
+  duration_ms: 0.145656
+  type: 'test'
+  ...
+# Subtest: CSV validates rows, rejects duplicates and formulas
+ok 9 - CSV validates rows, rejects duplicates and formulas
+  ---
+  duration_ms: 8.343819
+  type: 'test'
+  ...
+# Subtest: tools expose only allowlisted read and proposal contracts
+ok 10 - tools expose only allowlisted read and proposal contracts
+  ---
+  duration_ms: 0.723204
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 186.777103

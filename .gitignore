@@ -16,3 +16,6 @@ coverage/
 __pycache__/
 .pytest_cache/
 *.pyc
+*.bak
+gemini_diagnostic.py
+test_gemini.py
