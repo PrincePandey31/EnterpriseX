@@ -1,0 +1,19 @@
+{
+  "name": "enterprisex",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w @enterprisex/backend",
+    "dev:web": "npm run dev -w @enterprisex/frontend",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck -w @enterprisex/frontend",
+    "build": "npm run build -w @enterprisex/frontend",
+    "test:core": "node --test apps/backend/test/core.test.js"
+  }
+}

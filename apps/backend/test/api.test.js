@@ -1,0 +1,10 @@
+import {describe,it,expect} from 'vitest';import request from 'supertest';import {createApp} from '../src/app.js';
+const cfg={demo:true,ai:{enabled:true,provider:'mock'}};const app=createApp(cfg,{audit:async()=>{}});
+describe('phase 1 API',()=>{
+ it('health and permission-aware modules',async()=>{expect((await request(app).get('/health')).status).toBe(200);const r=await request(app).get('/api/v1/modules').set('x-demo-role','warehouse');expect(r.body.data.map(x=>x.id)).toEqual(['inventory']);});
+ it('rejects unauthenticated and unauthorized demo requests',async()=>{expect((await request(app).get('/api/v1/modules')).status).toBe(401);expect((await request(app).get('/api/v1/modules/finance').set('x-demo-role','warehouse')).status).toBe(403);});
+ it('rejects invalid assistant request',async()=>{expect((await request(app).post('/api/v1/ai/ask').set('x-demo-role','finance').send({module:'finance',question:'x'})).status).toBe(400);});
+ it('streams mock result and authorized sources',async()=>{const r=await request(app).post('/api/v1/ai/ask').set('x-demo-role','warehouse').send({module:'inventory',question:'Summarize stock'});expect(r.status).toBe(200);const events=r.text.trim().split('\n').map(JSON.parse);expect(events[0].type).toBe('status');expect(events[1].provider).toBe('mock');expect(events[1].sources.every(x=>x.id.startsWith('SKU-'))).toBe(true);});
+ it('provider failure keeps normal dashboard usable',async()=>{const bad=createApp(cfg,{audit:async()=>{},provider:async()=>{throw new Error('secret');}});const r=await request(bad).post('/api/v1/ai/ask').set('x-demo-role','finance').send({module:'finance',question:'Summarize invoices'});expect(r.text).toContain('Assistant unavailable');expect(r.text).not.toContain('secret');expect((await request(bad).get('/api/v1/modules/finance').set('x-demo-role','finance')).status).toBe(200);});
+ it('disabled demo rejects API',async()=>{expect((await request(createApp({...cfg,demo:false})).get('/api/v1/modules').set('x-demo-role','admin')).status).toBe(503);});
+});
