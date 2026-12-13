@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {issueCost,lineTotal,assertScope,requireRole} from '../src/modules/workflow/core.js';
+import {validateAnswer} from '../src/modules/ai/core.js';
+import {readFile} from 'node:fs/promises';
+test('inventory value is conserved for every split of small lots',()=>{for(let q=2;q<=30;q++)for(let value=0;value<=99;value++)for(let n=1;n<q;n++){const c=issueCost(n,q,value);assert.ok(c>=0n&&c<=BigInt(value));assert.equal(c+issueCost(q-n,q-n,BigInt(value)-c),BigInt(value));}});
+test('rejects duplicate or overflow order lines',()=>{const l={product_id:'a',quantity:1,unit_minor:'9223372036854775808'};assert.throws(()=>lineTotal([l]),/ORDER_VALUE_RANGE/);assert.throws(()=>lineTotal([{...l,unit_minor:'1'},{...l,unit_minor:'1'}]),/INVALID_ORDER_LINES/);});
+test('admin cannot cross tenant, warehouse cannot finance',()=>{const a={role:'admin',org_id:'a'};assert.throws(()=>assertScope(a,{org_id:'b'},'warehouse'),/NOT_FOUND/);assert.throws(()=>requireRole({role:'warehouse'},['finance']),/FORBIDDEN/);});
+test('model output cannot reference invisible sources',()=>{assert.throws(()=>validateAnswer({answer:'secret',sourceIds:['tenant-b']},[{id:'tenant-a'}]),/INVALID_MODEL_OUTPUT/);});
+test('golden dataset has unique cases and fail-closed thresholds',async()=>{const d=JSON.parse(await readFile(new URL('../../../ai/evaluation/v1.json',import.meta.url)));assert.equal(d.thresholds.critical,1);assert.equal(d.thresholds.all,1);assert.equal(new Set(d.cases.map(c=>c.id)).size,d.cases.length);assert.ok(d.cases.length>=12);});

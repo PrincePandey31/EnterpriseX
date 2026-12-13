@@ -19,3 +19,9 @@ __pycache__/
 *.bak
 gemini_diagnostic.py
 test_gemini.py
+
+artifacts/
+
+playwright-report/
+
+test-results/

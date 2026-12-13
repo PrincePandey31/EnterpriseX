@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./browser',timeout:45000,expect:{timeout:15000},workers:1,retries:0,reporter:[['list'],['junit',{outputFile:'artifacts/phase6/browser.xml'}]],outputDir:'../../artifacts/phase6/browser-results',use:{baseURL:process.env.ERP_TEST_URL||'http://localhost:8080',browserName:'chromium',headless:true,trace:'off',screenshot:'off',video:'off'}});

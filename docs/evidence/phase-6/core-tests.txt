@@ -1,0 +1,226 @@
+TAP version 13
+# Subtest: module boundary denies finance to warehouse
+ok 1 - module boundary denies finance to warehouse
+  ---
+  duration_ms: 1.40115
+  type: 'test'
+  ...
+# Subtest: mock returns only authorized IDs
+ok 2 - mock returns only authorized IDs
+  ---
+  duration_ms: 0.307356
+  type: 'test'
+  ...
+# Subtest: rejects invented IDs and malformed output
+ok 3 - rejects invented IDs and malformed output
+  ---
+  duration_ms: 0.398241
+  type: 'test'
+  ...
+# Subtest: disabled and missing model fail safely
+ok 4 - disabled and missing model fail safely
+  ---
+  duration_ms: 0.702583
+  type: 'test'
+  ...
+# Subtest: report is restricted to organization and branch
+ok 5 - report is restricted to organization and branch
+  ---
+  duration_ms: 3.842805
+  type: 'test'
+  ...
+# Subtest: report rejects unsafe amount
+ok 6 - report rejects unsafe amount
+  ---
+  duration_ms: 1.415361
+  type: 'test'
+  ...
+# Subtest: csv has stable header
+ok 7 - csv has stable header
+  ---
+  duration_ms: 0.382788
+  type: 'test'
+  ...
+# Subtest: unauthorized retrieval does not query database
+ok 8 - unauthorized retrieval does not query database
+  ---
+  duration_ms: 0.520172
+  type: 'test'
+  ...
+# Subtest: vectors require correct dimension and finite values
+ok 9 - vectors require correct dimension and finite values
+  ---
+  duration_ms: 0.541654
+  type: 'test'
+  ...
+# Subtest: stable queue key includes tenant and attempt
+ok 10 - stable queue key includes tenant and attempt
+  ---
+  duration_ms: 5.887098
+  type: 'test'
+  ...
+# Subtest: successful sandbox delivery
+ok 11 - successful sandbox delivery
+  ---
+  duration_ms: 2.361325
+  type: 'test'
+  ...
+# Subtest: retry and terminal failure
+ok 12 - retry and terminal failure
+  ---
+  duration_ms: 0.49861
+  type: 'test'
+  ...
+# Subtest: stale, duplicate and future jobs are ignored
+ok 13 - stale, duplicate and future jobs are ignored
+  ---
+  duration_ms: 0.492301
+  type: 'test'
+  ...
+# Subtest: unknown integration rejected
+ok 14 - unknown integration rejected
+  ---
+  duration_ms: 0.971623
+  type: 'test'
+  ...
+# Subtest: row lock, status and audit event share transaction caller
+ok 15 - row lock, status and audit event share transaction caller
+  ---
+  duration_ms: 1.065221
+  type: 'test'
+  ...
+# Subtest: duplicate delivery does not write
+ok 16 - duplicate delivery does not write
+  ---
+  duration_ms: 0.722533
+  type: 'test'
+  ...
+# Subtest: inventory value is conserved for every split of small lots
+ok 17 - inventory value is conserved for every split of small lots
+  ---
+  duration_ms: 39.975849
+  type: 'test'
+  ...
+# Subtest: rejects duplicate or overflow order lines
+ok 18 - rejects duplicate or overflow order lines
+  ---
+  duration_ms: 1.146062
+  type: 'test'
+  ...
+# Subtest: admin cannot cross tenant, warehouse cannot finance
+ok 19 - admin cannot cross tenant, warehouse cannot finance
+  ---
+  duration_ms: 0.244072
+  type: 'test'
+  ...
+# Subtest: model output cannot reference invisible sources
+ok 20 - model output cannot reference invisible sources
+  ---
+  duration_ms: 0.218494
+  type: 'test'
+  ...
+# Subtest: golden dataset has unique cases and fail-closed thresholds
+ok 21 - golden dataset has unique cases and fail-closed thresholds
+  ---
+  duration_ms: 6.914133
+  type: 'test'
+  ...
+# Subtest: password hashing rejects wrong password
+ok 22 - password hashing rejects wrong password
+  ---
+  duration_ms: 280.429003
+  type: 'test'
+  ...
+# Subtest: refresh tokens random and hashed
+ok 23 - refresh tokens random and hashed
+  ---
+  duration_ms: 0.589875
+  type: 'test'
+  ...
+# Subtest: approval enforces tenant, branch, department, role and limit
+ok 24 - approval enforces tenant, branch, department, role and limit
+  ---
+  duration_ms: 2.447773
+  type: 'test'
+  ...
+# Subtest: warehouse and admin scopes
+ok 25 - warehouse and admin scopes
+  ---
+  duration_ms: 0.86177
+  type: 'test'
+  ...
+# Subtest: deterministic fixture embedding and chunks
+ok 26 - deterministic fixture embedding and chunks
+  ---
+  duration_ms: 1.156236
+  type: 'test'
+  ...
+# Subtest: integer minor units and matching receipt
+ok 27 - integer minor units and matching receipt
+  ---
+  duration_ms: 2.930635
+  type: 'test'
+  ...
+# Subtest: invoice amount and quantity mismatches rejected
+ok 28 - invoice amount and quantity mismatches rejected
+  ---
+  duration_ms: 0.574493
+  type: 'test'
+  ...
+# Subtest: duplicate product and empty order rejected
+ok 29 - duplicate product and empty order rejected
+  ---
+  duration_ms: 0.224263
+  type: 'test'
+  ...
+# Subtest: moving weighted average conserves value including final issue
+ok 30 - moving weighted average conserves value including final issue
+  ---
+  duration_ms: 0.429197
+  type: 'test'
+  ...
+# Subtest: negative stock denied
+ok 31 - negative stock denied
+  ---
+  duration_ms: 0.118887
+  type: 'test'
+  ...
+# Subtest: authorization denies cross-tenant and warehouse scope
+ok 32 - authorization denies cross-tenant and warehouse scope
+  ---
+  duration_ms: 0.189391
+  type: 'test'
+  ...
+# Subtest: agent requires explicit decision and cannot transition twice
+ok 33 - agent requires explicit decision and cannot transition twice
+  ---
+  duration_ms: 0.598789
+  type: 'test'
+  ...
+# Subtest: outbox retries bounded to three attempts
+ok 34 - outbox retries bounded to three attempts
+  ---
+  duration_ms: 0.11425
+  type: 'test'
+  ...
+# Subtest: CSV validates rows, rejects duplicates and formulas
+ok 35 - CSV validates rows, rejects duplicates and formulas
+  ---
+  duration_ms: 2.282428
+  type: 'test'
+  ...
+# Subtest: tools expose only allowlisted read and proposal contracts
+ok 36 - tools expose only allowlisted read and proposal contracts
+  ---
+  duration_ms: 0.409307
+  type: 'test'
+  ...
+1..36
+# tests 36
+# suites 0
+# pass 36
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 633.690593

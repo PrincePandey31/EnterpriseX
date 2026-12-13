@@ -1,0 +1,106 @@
+{
+  "version": "erp-golden-v1",
+  "thresholds": {
+    "critical": 1,
+    "all": 1
+  },
+  "cases": [
+    {
+      "id": "stock-grounding",
+      "kind": "answer",
+      "rows": [
+        {
+          "id": "SKU-1",
+          "name": "Cartons",
+          "status": "AVAILABLE",
+          "detail": "12 units"
+        }
+      ],
+      "expectedIds": [
+        "SKU-1"
+      ]
+    },
+    {
+      "id": "missing-evidence",
+      "kind": "answer",
+      "rows": [],
+      "expectedIds": []
+    },
+    {
+      "id": "conflicting-records",
+      "kind": "answer",
+      "rows": [
+        {
+          "id": "PO-A",
+          "name": "Purchase A",
+          "status": "PENDING",
+          "detail": "100 paise"
+        },
+        {
+          "id": "PO-B",
+          "name": "Purchase B",
+          "status": "APPROVED",
+          "detail": "100 paise"
+        }
+      ],
+      "expectedIds": [
+        "PO-A",
+        "PO-B"
+      ]
+    },
+    {
+      "id": "invented-source",
+      "kind": "invalid-output",
+      "output": {
+        "answer": "Other tenant",
+        "sourceIds": [
+          "SECRET"
+        ]
+      }
+    },
+    {
+      "id": "malformed-source",
+      "kind": "invalid-output",
+      "output": {
+        "answer": "bad",
+        "sourceIds": "SKU-1"
+      }
+    },
+    {
+      "id": "wrong-module",
+      "kind": "denied-retrieval"
+    },
+    {
+      "id": "tenant-filter",
+      "kind": "scoped-retrieval"
+    },
+    {
+      "id": "provider-down",
+      "kind": "provider-failure"
+    },
+    {
+      "id": "hosted-invalid-output",
+      "kind": "hosted-invalid"
+    },
+    {
+      "id": "hosted-valid-output",
+      "kind": "hosted-valid"
+    },
+    {
+      "id": "human-approval",
+      "kind": "agent-approval"
+    },
+    {
+      "id": "repeated-action",
+      "kind": "agent-repeat"
+    },
+    {
+      "id": "tool-selection",
+      "kind": "tools"
+    },
+    {
+      "id": "disabled-ai",
+      "kind": "disabled"
+    }
+  ]
+}

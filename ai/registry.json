@@ -19,7 +19,10 @@
     "rationale": "Explicit human approval before receipt posting"
   },
   "evaluation": {
-    "command": "npm run test:core && npm run test:phase4 && npm run test:phase5",
-    "limitations": "Deterministic tests only; broader golden-set evaluation planned for phase 6"
+    "version": "erp-golden-v1",
+    "command": "npm run ai:evaluate",
+    "dataset": "ai/evaluation/v1.json",
+    "threshold": 1,
+    "limitations": "Deterministic fixture evaluation; live provider semantic quality, cost and production latency not measured."
   }
 }

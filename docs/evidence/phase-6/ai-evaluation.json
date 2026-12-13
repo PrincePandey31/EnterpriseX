@@ -1,0 +1,82 @@
+{
+  "version": "erp-golden-v1",
+  "mode": "deterministic fixtures; no live provider",
+  "passed": 14,
+  "total": 14,
+  "rate": 1,
+  "threshold": 1,
+  "liveTokenCost": null,
+  "externalCalls": 0,
+  "results": [
+    {
+      "id": "stock-grounding",
+      "passed": true,
+      "latencyMs": 1.36
+    },
+    {
+      "id": "missing-evidence",
+      "passed": true,
+      "latencyMs": 0.11
+    },
+    {
+      "id": "conflicting-records",
+      "passed": true,
+      "latencyMs": 0.14
+    },
+    {
+      "id": "invented-source",
+      "passed": true,
+      "latencyMs": 0.54
+    },
+    {
+      "id": "malformed-source",
+      "passed": true,
+      "latencyMs": 0.02
+    },
+    {
+      "id": "wrong-module",
+      "passed": true,
+      "latencyMs": 0.32
+    },
+    {
+      "id": "tenant-filter",
+      "passed": true,
+      "latencyMs": 1.75
+    },
+    {
+      "id": "provider-down",
+      "passed": true,
+      "latencyMs": 335.94
+    },
+    {
+      "id": "hosted-invalid-output",
+      "passed": true,
+      "latencyMs": 3.76
+    },
+    {
+      "id": "hosted-valid-output",
+      "passed": true,
+      "latencyMs": 0.67
+    },
+    {
+      "id": "human-approval",
+      "passed": true,
+      "latencyMs": 0.09
+    },
+    {
+      "id": "repeated-action",
+      "passed": true,
+      "latencyMs": 0.02
+    },
+    {
+      "id": "tool-selection",
+      "passed": true,
+      "latencyMs": 0.09
+    },
+    {
+      "id": "disabled-ai",
+      "passed": true,
+      "latencyMs": 0.17
+    }
+  ]
+}

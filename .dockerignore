@@ -16,3 +16,9 @@
 coverage
 **/coverage
 **/*.tsbuildinfo
+
+artifacts/
+
+playwright-report/
+
+test-results/

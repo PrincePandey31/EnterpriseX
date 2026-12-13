@@ -1,0 +1,89 @@
+name: EnterpriseX quality gates
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: enterprisex-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-fund
+      - run: npm run security:check
+      - run: npm audit --audit-level=high
+      - run: npm run test:unit:all
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run ai:evaluate
+      - run: python -m pip install -r services/erp-processing/requirements.txt pip-audit
+      - run: python -m pip_audit
+      - run: python -m pytest services/erp-processing/tests -q --junitxml=artifacts/phase6/python.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-evidence
+          path: artifacts/phase6/
+          if-no-files-found: warn
+  integration:
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ERP_DISPOSABLE_TEST_DB: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-fund
+      - run: node scripts/phase6/ci-env.mjs
+      - name: Build and start isolated stack
+        run: |
+          docker compose --env-file .env.phase2 -f compose.yml -f compose.ci.yml config --quiet
+          docker compose --env-file .env.phase2 -f compose.yml -f compose.ci.yml --parallel 1 build
+          docker compose --env-file .env.phase2 -f compose.yml -f compose.ci.yml up -d --wait --wait-timeout 180
+      - name: Seed synthetic records and test migration replay
+        run: |
+          npm run db:migrate
+          npm run db:seed
+          npm run test:db
+          npm run test:workflow:db
+      - name: API concurrency and worker integration
+        run: |
+          npm run test:live:ci
+          docker compose --env-file .env.phase2 -f compose.yml -f compose.ci.yml exec -T worker node apps/backend/db/worker-smoke.js
+      - name: Browser verification
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Capture service status
+        if: always()
+        run: |
+          mkdir -p artifacts/phase6
+          if test -f .env.phase2; then docker compose --env-file .env.phase2 -f compose.yml -f compose.ci.yml ps -a > artifacts/phase6/containers.txt; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-evidence
+          path: artifacts/phase6/
+          if-no-files-found: warn
+      - name: Remove disposable CI stack
+        if: always()
+        run: |
+          if test -f .env.phase2; then docker compose --env-file .env.phase2 -f compose.yml -f compose.ci.yml down -v --remove-orphans; fi

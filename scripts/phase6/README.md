@@ -1,0 +1,1 @@
+Phase 6 scripts are for synthetic data. `ai:evaluate` needs no network. `test:live:ci` mutates seeded records on a disposable GitHub runner only. `security:check` scans tracked/staged paths and working copy contents for common credential patterns; it does not scan history. Playwright smoke uses mock AI and demo accounts. See docs/phase-6-setup.md.

@@ -1,6 +1,6 @@
 {
   "name": "enterprisex",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "workspaces": [
     "apps/*"
@@ -24,6 +24,15 @@
     "test:workflow:db": "node --test apps/backend/test/workflow-db.test.js",
     "test:phase5": "node --test apps/backend/test/phase5.test.js",
     "worker": "npm run worker -w @enterprisex/backend",
-    "outbox:retry": "node apps/backend/db/retry-outbox.js"
+    "outbox:retry": "node apps/backend/db/retry-outbox.js",
+    "test:phase6": "node --test apps/backend/test/phase6.test.js",
+    "ai:evaluate": "node scripts/phase6/evaluate.mjs",
+    "test:e2e": "playwright test --config scripts/phase6/playwright.config.mjs",
+    "test:live:ci": "node --test scripts/phase6/live.test.mjs",
+    "security:check": "node scripts/phase6/security.mjs",
+    "test:unit:all": "npm run test:core && npm run test:phase3 && npm run test:phase4 && npm run test:phase5 && npm run test:phase6 && npm test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0"
   }
 }
