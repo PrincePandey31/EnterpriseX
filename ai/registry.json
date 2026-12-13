@@ -1,0 +1,25 @@
+{
+  "prompt": {
+    "version": "erp-assistant-v1",
+    "source": "apps/backend/src/modules/ai/core.js",
+    "owner": "@PrincePandey31",
+    "rationale": "Read-only authorized ERP summaries with citation ID validation"
+  },
+  "agent": {
+    "version": "receipt-agent-v1",
+    "source": "apps/backend/src/modules/workflow/service.js",
+    "states": [
+      "AWAITING_APPROVAL",
+      "COMPLETED",
+      "FAILED",
+      "REJECTED"
+    ],
+    "tools": "apps/backend/src/modules/workflow/integrations.js",
+    "owner": "@PrincePandey31",
+    "rationale": "Explicit human approval before receipt posting"
+  },
+  "evaluation": {
+    "command": "npm run test:core && npm run test:phase4 && npm run test:phase5",
+    "limitations": "Deterministic tests only; broader golden-set evaluation planned for phase 6"
+  }
+}

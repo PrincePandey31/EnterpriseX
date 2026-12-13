@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: stable queue key includes tenant and attempt
+ok 1 - stable queue key includes tenant and attempt
+  ---
+  duration_ms: 5.19462
+  type: 'test'
+  ...
+# Subtest: successful sandbox delivery
+ok 2 - successful sandbox delivery
+  ---
+  duration_ms: 2.197606
+  type: 'test'
+  ...
+# Subtest: retry and terminal failure
+ok 3 - retry and terminal failure
+  ---
+  duration_ms: 0.220357
+  type: 'test'
+  ...
+# Subtest: stale, duplicate and future jobs are ignored
+ok 4 - stale, duplicate and future jobs are ignored
+  ---
+  duration_ms: 0.382098
+  type: 'test'
+  ...
+# Subtest: unknown integration rejected
+ok 5 - unknown integration rejected
+  ---
+  duration_ms: 0.672079
+  type: 'test'
+  ...
+# Subtest: row lock, status and audit event share transaction caller
+ok 6 - row lock, status and audit event share transaction caller
+  ---
+  duration_ms: 0.663306
+  type: 'test'
+  ...
+# Subtest: duplicate delivery does not write
+ok 7 - duplicate delivery does not write
+  ---
+  duration_ms: 0.614193
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 238.083065

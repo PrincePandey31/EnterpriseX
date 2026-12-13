@@ -1,6 +1,6 @@
 {
   "name": "enterprisex",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "workspaces": [
     "apps/*"
@@ -21,6 +21,9 @@
     "ai:reindex": "node apps/backend/db/reindex-hosted.js",
     "test:phase3": "node --test apps/backend/test/phase3.test.js",
     "test:phase4": "node --test apps/backend/test/workflow-core.test.js",
-    "test:workflow:db": "node --test apps/backend/test/workflow-db.test.js"
+    "test:workflow:db": "node --test apps/backend/test/workflow-db.test.js",
+    "test:phase5": "node --test apps/backend/test/phase5.test.js",
+    "worker": "npm run worker -w @enterprisex/backend",
+    "outbox:retry": "node apps/backend/db/retry-outbox.js"
   }
 }

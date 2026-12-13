@@ -20,7 +20,7 @@ const feedbackSchema=z.object({requestId:z.string().uuid(),helpful:z.boolean(),c
 const refreshCookie='ex_refresh';
 function readCookie(req){return (req.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(refreshCookie+'='))?.slice(refreshCookie.length+1);}
 export function createApp(config,{pool,auth=createAuth(pool,config.jwtSecret),provider=answerQuestion,readDashboard=dashboard,searchKnowledge=phase3Retrieve,writeAudit=auditEvent,approveOrder=approve}={}){
- const app=express();app.disable('x-powered-by');app.use(helmet());app.use((req,res,next)=>{req.id=randomUUID();res.set({'X-Request-ID':req.id,'Cache-Control':'no-store'});next();});app.use(express.json({limit:'16kb'}));
+ const app=express();if(process.env.TRUST_PROXY_HOPS==='1')app.set('trust proxy',1);app.disable('x-powered-by');app.use(helmet());app.use((req,res,next)=>{req.id=randomUUID();res.set({'X-Request-ID':req.id,'Cache-Control':'no-store'});next();});app.use(express.json({limit:'16kb'}));
  const fail=(req,res,status,code)=>res.status(status).json({success:false,error:{code},requestId:req.id});const ok=(req,res,data)=>res.json({success:true,data,requestId:req.id});
  const cookieOptions={httpOnly:true,sameSite:'strict',secure:config.secureCookies,path:'/api/v1/auth'};
  const sendSession=(req,res,s)=>{res.cookie(refreshCookie,s.refresh,{...cookieOptions,maxAge:7*86400000});return ok(req,res,{accessToken:s.accessToken,user:s.user});};

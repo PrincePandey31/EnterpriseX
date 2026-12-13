@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {jobKey,decideDelivery,deliver} from '../src/modules/workflow/worker-core.js';
+const job={org_id:'00000001-0000-4000-8000-000000000001',id:'00000001-0000-4000-8000-000000000002',attempts:0};
+const row={...job,status:'PENDING',next_at:new Date(0),kind:'EMAIL_MOCK'};
+test('stable queue key includes tenant and attempt',()=>{assert.equal(jobKey(job),jobKey({...job}));assert.notEqual(jobKey(job),jobKey({...job,attempts:1}));assert.throws(()=>jobKey({...job,id:'bad'}));});
+test('successful sandbox delivery',()=>assert.deepEqual(decideDelivery(row,job,false),{attempts:1,status:'DELIVERED',delay:2}));
+test('retry and terminal failure',()=>{assert.equal(decideDelivery(row,job,true).status,'PENDING');assert.equal(decideDelivery({...row,attempts:2},{...job,attempts:2},true).status,'FAILED');});
+test('stale, duplicate and future jobs are ignored',()=>{for(const r of [null,{...row,status:'DELIVERED'},{...row,attempts:1},{...row,next_at:new Date(Date.now()+60000)},{...row,org_id:job.id}])assert.equal(decideDelivery(r,job,false),null);});
+test('unknown integration rejected',()=>assert.throws(()=>decideDelivery({...row,kind:'PAYMENT'},job,false),/INVALID_INTEGRATION/));
+test('row lock, status and audit event share transaction caller',async()=>{const calls=[];const db={query:async(sql,args)=>{calls.push({sql,args});return {rows:[row]};}};assert.equal((await deliver(db,job)).status,'DELIVERED');assert.match(calls[0].sql,/FOR UPDATE/);assert.match(calls[1].sql,/UPDATE workflow_outbox/);assert.match(calls[2].sql,/INSERT INTO workflow_worker_events/);assert.deepEqual(calls[1].args.slice(0,2),[job.org_id,job.id]);});
+test('duplicate delivery does not write',async()=>{let count=0;const result=await deliver({query:async()=>{count++;return {rows:[{...row,status:'DELIVERED'}]};}},job);assert.equal(result.status,'SKIPPED');assert.equal(count,1);});

@@ -1,0 +1,145 @@
+name: enterprisex
+x-api-build: &api-build
+  context: .
+  dockerfile: deploy/Dockerfile.node
+  target: api
+x-db-env: &db-env
+  DATABASE_URL: postgresql://enterprisex:${ERP_DB_PASSWORD:?Set ERP_DB_PASSWORD in .env.phase2}@postgres:5432/enterprisex
+x-redis-env: &redis-env
+  REDIS_HOST: redis
+  REDIS_PORT: '6379'
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: enterprisex
+      POSTGRES_USER: enterprisex
+      POSTGRES_PASSWORD: ${ERP_DB_PASSWORD:?Set ERP_DB_PASSWORD in .env.phase2}
+    volumes: [erp_data:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U enterprisex -d enterprisex']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    mem_limit: 512m
+  redis:
+    image: redis:7-alpine
+    command: [redis-server, --appendonly, 'yes', --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    volumes: [redis_data:/data]
+    networks: [data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+    mem_limit: 256m
+  migrate:
+    image: enterprisex-api:local
+    build: *api-build
+    environment: *db-env
+    command: [node, apps/backend/db/migrate.js]
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [data]
+    restart: 'no'
+  processing:
+    image: enterprisex-processing:local
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.processing
+    env_file: [services/erp-processing/.env]
+    environment:
+      EMBED_PROVIDER: ${ERP_EMBED_PROVIDER:-mock}
+    networks: [processing]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8015/ready',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 384m
+  api:
+    image: enterprisex-api:local
+    build: *api-build
+    env_file: [apps/backend/.env]
+    environment:
+      <<: *db-env
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: '5000'
+      WEB_ORIGIN: ${ERP_WEB_ORIGIN:-http://localhost:8080}
+      SECURE_COOKIES: 'false'
+      TRUST_PROXY_HOPS: '1'
+      PROCESSING_URL: http://processing:8015
+      AI_ENABLED: ${ERP_AI_ENABLED:-true}
+      AI_PROVIDER: ${ERP_AI_PROVIDER:-mock}
+      HOSTED_RETRIEVAL: ${ERP_HOSTED_RETRIEVAL:-false}
+      ALLOW_SYNTHETIC_HOSTED_INDEX: ${ERP_HOSTED_RETRIEVAL:-false}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [edge,data,processing]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:5000/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 384m
+  worker:
+    image: enterprisex-api:local
+    build: *api-build
+    command: [node, apps/backend/src/worker.js]
+    environment:
+      <<: [*db-env, *redis-env]
+      NODE_ENV: development
+      OUTBOX_SIMULATE_FAILURE: ${ERP_OUTBOX_SIMULATE_FAILURE:-false}
+    networks: [data]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8016/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 256m
+  frontend:
+    image: enterprisex-frontend:local
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.node
+      target: web
+    networks: [edge]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+    mem_limit: 384m
+  gateway:
+    image: nginxinc/nginx-unprivileged:stable-alpine
+    ports: ['127.0.0.1:8080:8080']
+    volumes: ['./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro']
+    networks: [edge]
+    depends_on:
+      api: {condition: service_healthy}
+      frontend: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/gateway-health']
+      interval: 10s
+      timeout: 4s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 96m
+networks:
+  data: {internal: true}
+  edge: {}
+  processing: {}
+volumes:
+  erp_data: {}
+  redis_data: {}

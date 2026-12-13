@@ -9,7 +9,8 @@
     "test": "vitest run test/api.test.js",
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/seed.js",
-    "test:db": "node --test test/database.test.js"
+    "test:db": "node --test test/database.test.js",
+    "worker": "node src/worker.js"
   },
   "dependencies": {
     "express": "^5.1.0",
@@ -18,7 +19,8 @@
     "helmet": "^8.1.0",
     "express-rate-limit": "^8.0.0",
     "pg": "^8.16.0",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "bullmq": "^5.0.0"
   },
   "devDependencies": {
     "vitest": "^3.2.7",
