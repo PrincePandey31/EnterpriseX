@@ -1,3 +1,8 @@
 services:
   postgres:
-    ports: ['127.0.0.1:5546:5432']
+    ports:
+      - "127.0.0.1:5546:5432"
+
+networks:
+  data:
+    internal: false
