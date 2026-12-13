@@ -1,0 +1,6 @@
+{$ERP_PUBLIC_DOMAIN} {
+    encode zstd gzip
+    reverse_proxy gateway:8080 {
+        flush_interval -1
+    }
+}

@@ -1,0 +1,11 @@
+services:
+  swagger:
+    image: swaggerapi/swagger-ui:v5.36.0
+    environment:
+      SWAGGER_JSON: /spec/openapi.json
+      VALIDATOR_URL: 'none'
+      SUPPORTED_SUBMIT_METHODS: '[]'
+    ports: ['127.0.0.1:8086:8080']
+    volumes: ['./docs/api/openapi.json:/spec/openapi.json:ro']
+    networks: [edge]
+    mem_limit: 96m

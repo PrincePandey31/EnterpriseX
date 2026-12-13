@@ -1,0 +1,9 @@
+# Operational recovery runbook
+
+1. Capture time, affected feature, request IDs and `npm run ops:status`. Check compose ps and bounded logs; redact sensitive data before exporting. Never paste environment files.
+2. For AI errors, disable AI or switch provider to mock using the Phase 7 Compose settings; recreate API and processing as needed. Do not enable live AI for real records. Core ERP must remain operational. Check readiness, login and workflow after the change; record provider rollback.
+3. For queue backlog, check worker/Redis readiness and DB outbox. Do not delete pending rows. Use the Phase 5 controlled retry procedure only for failed sandbox events after reviewing the cause.
+4. Before changes or release, create a backup and verify in a temporary DB. For real replacement, obtain explicit approval, stop writes and workers, retain the current volume, restore the verified archive to a separate PostgreSQL instance/volume with pgvector, validate schema migrations, counts, balance and stock; rotate sessions/secrets as appropriate; change configuration only after acceptance. Do not overwrite the live database with `pg_restore --clean`. Retain the old volume until rollback window ends.
+5. Roll back images/code to the previous reviewed release only when compatible with applied migrations. Otherwise forward-fix and migrate. Verify HTTPS, session handling and business data. Document impact, remediation and remaining risks.
+
+Alert thresholds: AI errors >10% with at least ten samples, average duration >10s, >100000 reported tokens/24h, >100 pending outbox, any failed outbox, any unready service. These are demo thresholds, not production SLOs. A successful fallback remains a fallback event, not live model success. Collect screenshots and timestamped aggregate output; no secrets.

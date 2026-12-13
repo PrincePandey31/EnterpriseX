@@ -1,0 +1,36 @@
+services:
+  api:
+    environment:
+      NODE_ENV: production
+      WEB_ORIGIN: https://${ERP_PUBLIC_DOMAIN:?Set ERP_PUBLIC_DOMAIN}
+      SECURE_COOKIES: 'true'
+      AI_PROVIDER: mock
+      HOSTED_RETRIEVAL: 'false'
+      ALLOW_SYNTHETIC_HOSTED_INDEX: 'false'
+  processing:
+    environment:
+      EMBED_PROVIDER: mock
+  worker:
+    environment:
+      NODE_ENV: production
+      OUTBOX_SIMULATE_FAILURE: 'false'
+  tls:
+    image: caddy:2-alpine
+    environment:
+      ERP_PUBLIC_DOMAIN: ${ERP_PUBLIC_DOMAIN:?Set ERP_PUBLIC_DOMAIN}
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls_data:/data
+      - tls_config:/config
+    networks: [edge]
+    depends_on:
+      gateway: {condition: service_healthy}
+    restart: unless-stopped
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options: {max-size: '5m', max-file: '3'}
+volumes:
+  tls_data: {}
+  tls_config: {}

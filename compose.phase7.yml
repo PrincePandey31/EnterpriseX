@@ -1,0 +1,26 @@
+services:
+  api:
+    environment:
+      NODE_ENV: ${ERP_NODE_ENV:-development}
+      SECURE_COOKIES: ${ERP_SECURE_COOKIES:-false}
+      AI_MOCK_FALLBACK: ${ERP_AI_MOCK_FALLBACK:-false}
+    logging: &bounded-logs
+      driver: json-file
+      options: {max-size: '5m', max-file: '3'}
+  processing:
+    logging: *bounded-logs
+  worker:
+    environment:
+      NODE_ENV: ${ERP_NODE_ENV:-development}
+    logging: *bounded-logs
+  frontend:
+    logging: *bounded-logs
+  postgres:
+    logging: *bounded-logs
+  redis:
+    logging: *bounded-logs
+  gateway:
+    volumes:
+      - ./deploy/nginx.phase7.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docs/api:/usr/share/nginx/html/erp-api:ro
+    logging: *bounded-logs

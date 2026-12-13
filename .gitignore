@@ -25,3 +25,9 @@ artifacts/
 playwright-report/
 
 test-results/
+
+backups/
+
+*.dump
+
+*.dump.sha256

@@ -1,0 +1,50 @@
+{
+  "version": "receipt-agent-v1",
+  "tools": [
+    {
+      "name": "inspect_purchase",
+      "mode": "read",
+      "scope": "warehouse or admin",
+      "endpoint": "/api/v1/workflow/tools/inspect_purchase",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,60}$"
+          }
+        },
+        "required": [
+          "reference"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "propose_receipt",
+      "mode": "proposal",
+      "scope": "warehouse or admin",
+      "endpoint": "/api/v1/workflow/tools/propose_receipt",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,60}$"
+          },
+          "key": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "reference",
+          "key"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "approvalEndpoint": "/api/v1/workflow/agent/{id}/decision",
+  "notes": "No unrestricted tool execution; human decision required."
+}
