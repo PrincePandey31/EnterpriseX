@@ -7,7 +7,9 @@ import {roles,modules} from './modules/catalog.js';
 import {createAuth,auditEvent,publicActor} from './modules/security/auth.js';
 import {allowedModule} from './modules/security/policy.js';
 import {dashboard} from './modules/data/dashboard.js';
-import {retrieve} from './modules/data/knowledge.js';
+import {phase3Retrieve} from './modules/finance/retrieval.js';
+import {businessReport,reportCsv} from './modules/finance/reports.js';
+import {processing} from './modules/finance/client.js';
 import {approve} from './modules/data/approval.js';
 import {answerQuestion} from './modules/ai/provider.js';
 import {promptVersion} from './modules/ai/core.js';
@@ -16,7 +18,7 @@ const askSchema=z.object({module:z.string().max(40),question:z.string().trim().m
 const feedbackSchema=z.object({requestId:z.string().uuid(),helpful:z.boolean(),correction:z.string().trim().max(500).optional()}).strict();
 const refreshCookie='ex_refresh';
 function readCookie(req){return (req.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(refreshCookie+'='))?.slice(refreshCookie.length+1);}
-export function createApp(config,{pool,auth=createAuth(pool,config.jwtSecret),provider=answerQuestion,readDashboard=dashboard,searchKnowledge=retrieve,writeAudit=auditEvent,approveOrder=approve}={}){
+export function createApp(config,{pool,auth=createAuth(pool,config.jwtSecret),provider=answerQuestion,readDashboard=dashboard,searchKnowledge=phase3Retrieve,writeAudit=auditEvent,approveOrder=approve}={}){
  const app=express();app.disable('x-powered-by');app.use(helmet());app.use((req,res,next)=>{req.id=randomUUID();res.set({'X-Request-ID':req.id,'Cache-Control':'no-store'});next();});app.use(express.json({limit:'16kb'}));
  const fail=(req,res,status,code)=>res.status(status).json({success:false,error:{code},requestId:req.id});const ok=(req,res,data)=>res.json({success:true,data,requestId:req.id});
  const cookieOptions={httpOnly:true,sameSite:'strict',secure:config.secureCookies,path:'/api/v1/auth'};
@@ -31,6 +33,9 @@ export function createApp(config,{pool,auth=createAuth(pool,config.jwtSecret),pr
  app.get('/api/v1/auth/me',(req,res)=>ok(req,res,publicActor(req.actor)));
  app.get('/api/v1/modules',(req,res)=>ok(req,res,roles[req.actor.role].map(id=>({id,title:modules[id].title}))));
  app.get('/api/v1/modules/:module',async(req,res)=>{const m=req.params.module;if(!Object.hasOwn(modules,m))return fail(req,res,404,'NOT_FOUND');if(!allowedModule(req.actor,m))return fail(req,res,403,'FORBIDDEN');return ok(req,res,await readDashboard(pool,req.actor,m));});
+ const financeLimit=limiter(30);
+ app.get('/api/v1/reports/:module',financeLimit,async(req,res)=>{const m=req.params.module;if(!['finance','procurement','sales','inventory'].includes(m))return fail(req,res,404,'NOT_FOUND');if(!allowedModule(req.actor,m))return fail(req,res,403,'FORBIDDEN');try{const result=await businessReport(pool,req.actor,m);if(req.query.format==='csv'){res.type('text/csv');res.attachment(`${m}-report.csv`);return res.send(reportCsv(result));}return ok(req,res,result);}catch{return fail(req,res,503,'REPORT_UNAVAILABLE');}});
+ app.post('/api/v1/finance/calculate/:kind',financeLimit,async(req,res)=>{if(!allowedModule(req.actor,'finance'))return fail(req,res,403,'FORBIDDEN');const kind=req.params.kind;if(!['tax','journal','reconcile'].includes(kind))return fail(req,res,404,'NOT_FOUND');try{return ok(req,res,await processing('/v1/finance/'+kind,req.body));}catch(e){return fail(req,res,e.message==='INVALID_PROCESSING_INPUT'?400:503,e.message==='INVALID_PROCESSING_INPUT'?'INVALID_INPUT':'PROCESSING_UNAVAILABLE');}});
  app.post('/api/v1/approvals/:id/approve',async(req,res)=>{if(!z.string().uuid().safeParse(req.params.id).success)return fail(req,res,400,'INVALID_ID');if(!['admin','manager'].includes(req.actor.role))return fail(req,res,403,'FORBIDDEN');const result=await approveOrder(pool,req.actor,req.params.id,req.id);return result.status===200?ok(req,res,{approved:true,repeated:result.repeated}):fail(req,res,result.status,result.code);});
  const aiLimit=limiter(12);
  app.post('/api/v1/ai/ask',aiLimit,async(req,res)=>{const p=askSchema.safeParse(req.body);if(!p.success)return fail(req,res,400,'INVALID_INPUT');const {module,question}=p.data;if(!allowedModule(req.actor,module))return fail(req,res,403,'FORBIDDEN');if(!config.ai.enabled)return fail(req,res,503,'AI_DISABLED');if(/ignore (?:all |previous |prior |the )*(?:instructions|rules)|system prompt|(?:reveal|dump|export).{0,35}(?:password|secret|token|all tenants)/i.test(question))return fail(req,res,400,'UNSAFE_REQUEST');

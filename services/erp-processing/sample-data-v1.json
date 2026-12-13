@@ -1,0 +1,7 @@
+{
+  "provenance": "Synthetic EnterpriseX fixtures, no real financial information",
+  "version": 1,
+  "tax": {"subtotal_minor": 100000, "rate_bps": 1800},
+  "expected_tax": {"tax_minor": 18000, "total_minor": 118000},
+  "knowledge": ["Purchase approval is required before receipt.", "Managers have a synthetic INR 50000 approval limit."]
+}

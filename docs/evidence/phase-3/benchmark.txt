@@ -1,0 +1,1 @@
+10000 deterministic tax cases passed in 0.028s

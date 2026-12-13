@@ -47,3 +47,7 @@ Run `npm run test:core`, `npm test`, `npm run typecheck`, `npm run build`. Run `
 ## Status
 
 Phase 1 scaffold only. Financial processing, database, authentication, transactional workflows, retrieval, agent checkpoints, CI/CD, deployment and incident tests are deferred. Do not present fixtures as completed ERP transactions or mock responses as live model output.
+
+## Phase 3: Finance processing and analytics
+
+Phase 3 adds the private FastAPI service on port 8015, read-only scoped reports, CSV exports, tax/journal/reconciliation simulation and optional Gemini retrieval. See [setup](docs/phase-3-setup.md) and [assessment evidence](docs/assessments/phase-3.md). The existing ERP remains operational when this service is unavailable. No Ollama or downloaded models are needed.

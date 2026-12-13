@@ -11,3 +11,8 @@ coverage/
 
 .phase-backups/
 !.env.phase2.example
+
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc

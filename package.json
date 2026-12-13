@@ -1,6 +1,6 @@
 {
   "name": "enterprisex",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "workspaces": [
     "apps/*"
@@ -17,6 +17,8 @@
     "test:core": "node --test apps/backend/test/core.test.js apps/backend/test/security-core.test.js",
     "db:migrate": "npm run db:migrate -w @enterprisex/backend",
     "db:seed": "npm run db:seed -w @enterprisex/backend",
-    "test:db": "npm run test:db -w @enterprisex/backend"
+    "test:db": "npm run test:db -w @enterprisex/backend",
+    "ai:reindex": "node apps/backend/db/reindex-hosted.js",
+    "test:phase3": "node --test apps/backend/test/phase3.test.js"
   }
 }
