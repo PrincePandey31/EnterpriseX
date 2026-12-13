@@ -1,2 +1,13 @@
-import {defineConfig} from 'vitest/config';
-export default defineConfig({test:{environment:'jsdom',include:['test/**/*.test.tsx','test/**/*.test.ts']},esbuild:{jsx:'automatic'}});
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    environment: 'jsdom',
+    include: ['test/**/*.test.tsx', 'test/**/*.test.ts']
+  },
+  oxc: {
+    jsx: {
+      runtime: 'automatic'
+    }
+  }
+});
