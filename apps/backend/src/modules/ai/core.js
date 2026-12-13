@@ -1,7 +1,7 @@
 export const promptVersion = 'erp-assistant-v1';
 export function mockAnswer(rows) {
  if (!rows.length) return {answer:'No authorized records are available.',sourceIds:[]};
- return {answer: 'Demo summary: ' + rows.map(r=>`${r.name}: ${r.status} (${r.detail})`).join('; ') + '. This is a deterministic fixture summary, not a live model answer.',sourceIds: rows.map(r=>r.id)};
+ return {answer: 'Fixture-mode summary: ' + rows.map(r=>`${r.name}: ${r.status} (${r.detail})`).join('; ') + '. This is a deterministic fixture summary, not a live model answer.',sourceIds: rows.map(r=>r.id)};
 }
 export function validateAnswer(value,rows) {
  if (!value || typeof value.answer !== 'string' || !value.answer.trim() || value.answer.length>3000 || !Array.isArray(value.sourceIds) || value.sourceIds.length>20 || value.sourceIds.some(id=>typeof id!=='string'||!rows.some(row=>row.id===id))) throw new Error('INVALID_MODEL_OUTPUT');

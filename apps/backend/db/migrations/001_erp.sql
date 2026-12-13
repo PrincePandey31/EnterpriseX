@@ -1,0 +1,61 @@
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE organizations (id uuid PRIMARY KEY, name text NOT NULL);
+CREATE TABLE branches (org_id uuid NOT NULL REFERENCES organizations, id uuid NOT NULL, name text NOT NULL, PRIMARY KEY(org_id,id));
+CREATE TABLE departments (org_id uuid NOT NULL, branch_id uuid NOT NULL, id uuid NOT NULL, name text NOT NULL, PRIMARY KEY(org_id,id), UNIQUE(org_id,branch_id,id), FOREIGN KEY(org_id,branch_id) REFERENCES branches);
+CREATE TABLE warehouses (org_id uuid NOT NULL, branch_id uuid NOT NULL, id uuid NOT NULL, name text NOT NULL, PRIMARY KEY(org_id,id), UNIQUE(org_id,branch_id,id), FOREIGN KEY(org_id,branch_id) REFERENCES branches);
+CREATE TABLE users (id uuid PRIMARY KEY, email text NOT NULL UNIQUE CHECK(email=lower(email)), password_hash text NOT NULL, name text NOT NULL, active boolean NOT NULL DEFAULT true);
+CREATE TABLE memberships (user_id uuid NOT NULL REFERENCES users, org_id uuid NOT NULL REFERENCES organizations, role text NOT NULL CHECK(role IN ('admin','finance','procurement','warehouse','sales','manager')), branch_id uuid NOT NULL, department_id uuid NOT NULL, warehouse_id uuid NOT NULL, approval_limit bigint NOT NULL DEFAULT 0 CHECK(approval_limit>=0), PRIMARY KEY(user_id,org_id), FOREIGN KEY(org_id,branch_id,department_id) REFERENCES departments(org_id,branch_id,id), FOREIGN KEY(org_id,branch_id,warehouse_id) REFERENCES warehouses(org_id,branch_id,id));
+CREATE TABLE sessions (id uuid PRIMARY KEY, user_id uuid NOT NULL, org_id uuid NOT NULL, refresh_hash text NOT NULL UNIQUE, expires_at timestamptz NOT NULL, revoked_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), FOREIGN KEY(user_id,org_id) REFERENCES memberships);
+CREATE INDEX sessions_user ON sessions(user_id,org_id);
+CREATE TABLE audit_events (id uuid PRIMARY KEY, org_id uuid NOT NULL REFERENCES organizations, user_id uuid NOT NULL REFERENCES users, action text NOT NULL, resource_id text, request_id uuid NOT NULL, metadata jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX audit_org_date ON audit_events(org_id,created_at DESC);
+CREATE TABLE accounts (org_id uuid NOT NULL REFERENCES organizations, id uuid NOT NULL, code text NOT NULL, name text NOT NULL, kind text NOT NULL CHECK(kind IN ('ASSET','LIABILITY','EQUITY','REVENUE','EXPENSE')), PRIMARY KEY(org_id,id), UNIQUE(org_id,code));
+CREATE TABLE financial_periods (org_id uuid NOT NULL REFERENCES organizations, id uuid NOT NULL, starts_on date NOT NULL, ends_on date NOT NULL CHECK(ends_on>=starts_on), status text NOT NULL CHECK(status IN ('OPEN','CLOSED')), PRIMARY KEY(org_id,id));
+CREATE TABLE journal_entries (org_id uuid NOT NULL, id uuid NOT NULL, period_id uuid NOT NULL, branch_id uuid NOT NULL, reference text NOT NULL, posting_date date NOT NULL, status text NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT','POSTED')), PRIMARY KEY(org_id,id), UNIQUE(org_id,reference), FOREIGN KEY(org_id,period_id) REFERENCES financial_periods, FOREIGN KEY(org_id,branch_id) REFERENCES branches);
+CREATE TABLE journal_lines (org_id uuid NOT NULL, id uuid NOT NULL, journal_id uuid NOT NULL, account_id uuid NOT NULL, debit bigint NOT NULL DEFAULT 0, credit bigint NOT NULL DEFAULT 0, CHECK((debit>0 AND credit=0) OR (credit>0 AND debit=0)), PRIMARY KEY(org_id,id), FOREIGN KEY(org_id,journal_id) REFERENCES journal_entries, FOREIGN KEY(org_id,account_id) REFERENCES accounts);
+CREATE INDEX journal_lines_parent ON journal_lines(org_id,journal_id);
+CREATE FUNCTION guard_journal_line() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE state text;
+BEGIN
+ IF TG_OP='UPDATE' AND (OLD.org_id,OLD.journal_id) IS DISTINCT FROM (NEW.org_id,NEW.journal_id) THEN RAISE EXCEPTION 'Cannot move journal line'; END IF;
+ IF TG_OP='DELETE' THEN SELECT status INTO state FROM journal_entries WHERE org_id=OLD.org_id AND id=OLD.journal_id FOR UPDATE;
+ ELSE SELECT status INTO state FROM journal_entries WHERE org_id=NEW.org_id AND id=NEW.journal_id FOR UPDATE; END IF;
+ IF state='POSTED' THEN RAISE EXCEPTION 'Posted journal is immutable'; END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF; RETURN NEW;
+END $$;
+CREATE TRIGGER journal_line_guard BEFORE INSERT OR UPDATE OR DELETE ON journal_lines FOR EACH ROW EXECUTE FUNCTION guard_journal_line();
+CREATE FUNCTION guard_journal() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE d numeric; c numeric; n bigint; p financial_periods%ROWTYPE;
+BEGIN
+ IF TG_OP='INSERT' THEN IF NEW.status='POSTED' THEN RAISE EXCEPTION 'Create draft before posting'; END IF; RETURN NEW; END IF;
+ IF OLD.status='POSTED' THEN RAISE EXCEPTION 'Posted journal is immutable'; END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ IF NEW.status='POSTED' THEN
+ SELECT * INTO p FROM financial_periods WHERE org_id=NEW.org_id AND id=NEW.period_id FOR SHARE;
+ IF p.status IS DISTINCT FROM 'OPEN' OR NEW.posting_date NOT BETWEEN p.starts_on AND p.ends_on THEN RAISE EXCEPTION 'Financial period not open for date'; END IF;
+ SELECT COALESCE(sum(debit),0),COALESCE(sum(credit),0),count(*) INTO d,c,n FROM journal_lines WHERE org_id=NEW.org_id AND journal_id=NEW.id;
+ IF n<2 OR d<>c OR d=0 THEN RAISE EXCEPTION 'Unbalanced journal'; END IF;
+ END IF; RETURN NEW;
+END $$;
+CREATE TRIGGER journal_guard BEFORE INSERT OR UPDATE OR DELETE ON journal_entries FOR EACH ROW EXECUTE FUNCTION guard_journal();
+CREATE TABLE vendors (org_id uuid NOT NULL, id uuid NOT NULL, branch_id uuid NOT NULL, code text NOT NULL, name text NOT NULL, status text NOT NULL CHECK(status IN ('ACTIVE','PENDING','INACTIVE')), PRIMARY KEY(org_id,id), UNIQUE(org_id,code), FOREIGN KEY(org_id,branch_id) REFERENCES branches);
+CREATE TABLE products (org_id uuid NOT NULL REFERENCES organizations, id uuid NOT NULL, sku text NOT NULL, name text NOT NULL, PRIMARY KEY(org_id,id), UNIQUE(org_id,sku));
+CREATE TABLE purchase_orders (org_id uuid NOT NULL, id uuid NOT NULL, branch_id uuid NOT NULL, department_id uuid NOT NULL, warehouse_id uuid NOT NULL, vendor_id uuid NOT NULL, reference text NOT NULL, total_minor bigint NOT NULL CHECK(total_minor>0), status text NOT NULL CHECK(status IN ('PENDING','APPROVED','RECEIVED','CANCELLED')), PRIMARY KEY(org_id,id), UNIQUE(org_id,reference), FOREIGN KEY(org_id,branch_id,department_id) REFERENCES departments(org_id,branch_id,id), FOREIGN KEY(org_id,branch_id,warehouse_id) REFERENCES warehouses(org_id,branch_id,id), FOREIGN KEY(org_id,vendor_id) REFERENCES vendors);
+CREATE TABLE purchase_lines (org_id uuid NOT NULL, id uuid NOT NULL, order_id uuid NOT NULL, product_id uuid NOT NULL, quantity integer NOT NULL CHECK(quantity>0), unit_minor bigint NOT NULL CHECK(unit_minor>=0), PRIMARY KEY(org_id,id), UNIQUE(org_id,order_id,product_id), FOREIGN KEY(org_id,order_id) REFERENCES purchase_orders, FOREIGN KEY(org_id,product_id) REFERENCES products);
+CREATE TABLE goods_receipts (org_id uuid NOT NULL, id uuid NOT NULL, order_id uuid NOT NULL, reference text NOT NULL, received_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(org_id,id), UNIQUE(org_id,reference), FOREIGN KEY(org_id,order_id) REFERENCES purchase_orders);
+CREATE TABLE receipt_lines (org_id uuid NOT NULL, id uuid NOT NULL, receipt_id uuid NOT NULL, product_id uuid NOT NULL, quantity integer NOT NULL CHECK(quantity>0), PRIMARY KEY(org_id,id), FOREIGN KEY(org_id,receipt_id) REFERENCES goods_receipts, FOREIGN KEY(org_id,product_id) REFERENCES products);
+CREATE TABLE stock_movements (org_id uuid NOT NULL, id uuid NOT NULL, warehouse_id uuid NOT NULL, product_id uuid NOT NULL, quantity_delta integer NOT NULL CHECK(quantity_delta<>0), unit_minor bigint NOT NULL CHECK(unit_minor>=0), source_key text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(org_id,id), UNIQUE(org_id,source_key), FOREIGN KEY(org_id,warehouse_id) REFERENCES warehouses, FOREIGN KEY(org_id,product_id) REFERENCES products);
+CREATE INDEX stock_lookup ON stock_movements(org_id,warehouse_id,product_id);
+CREATE TABLE customers (org_id uuid NOT NULL REFERENCES organizations, id uuid NOT NULL, name text NOT NULL, PRIMARY KEY(org_id,id));
+CREATE TABLE sales_orders (org_id uuid NOT NULL, id uuid NOT NULL, branch_id uuid NOT NULL, department_id uuid NOT NULL, customer_id uuid NOT NULL, reference text NOT NULL, total_minor bigint NOT NULL CHECK(total_minor>0), status text NOT NULL CHECK(status IN ('PENDING','CONFIRMED','FULFILLED','CANCELLED')), PRIMARY KEY(org_id,id), UNIQUE(org_id,reference), FOREIGN KEY(org_id,branch_id,department_id) REFERENCES departments(org_id,branch_id,id), FOREIGN KEY(org_id,customer_id) REFERENCES customers);
+CREATE TABLE sales_lines (org_id uuid NOT NULL, id uuid NOT NULL, order_id uuid NOT NULL, product_id uuid NOT NULL, quantity integer NOT NULL CHECK(quantity>0), unit_minor bigint NOT NULL CHECK(unit_minor>=0), PRIMARY KEY(org_id,id), FOREIGN KEY(org_id,order_id) REFERENCES sales_orders, FOREIGN KEY(org_id,product_id) REFERENCES products);
+CREATE TABLE invoices (org_id uuid NOT NULL, id uuid NOT NULL, branch_id uuid NOT NULL, purchase_order_id uuid, sales_order_id uuid, reference text NOT NULL, total_minor bigint NOT NULL CHECK(total_minor>0), status text NOT NULL CHECK(status IN ('PENDING','POSTED','PAID','VOID')), CHECK(num_nonnulls(purchase_order_id,sales_order_id)=1), PRIMARY KEY(org_id,id), UNIQUE(org_id,reference), FOREIGN KEY(org_id,branch_id) REFERENCES branches, FOREIGN KEY(org_id,purchase_order_id) REFERENCES purchase_orders, FOREIGN KEY(org_id,sales_order_id) REFERENCES sales_orders);
+CREATE TABLE payments (org_id uuid NOT NULL, id uuid NOT NULL, invoice_id uuid NOT NULL, reference text NOT NULL, amount_minor bigint NOT NULL CHECK(amount_minor>0), status text NOT NULL CHECK(status IN ('PENDING','POSTED','FAILED')), PRIMARY KEY(org_id,id), UNIQUE(org_id,reference), FOREIGN KEY(org_id,invoice_id) REFERENCES invoices);
+CREATE TABLE approvals (org_id uuid NOT NULL, id uuid NOT NULL, purchase_order_id uuid NOT NULL, status text NOT NULL CHECK(status IN ('PENDING','APPROVED','REJECTED')), decided_by uuid REFERENCES users, decided_at timestamptz, PRIMARY KEY(org_id,id), UNIQUE(org_id,purchase_order_id), FOREIGN KEY(org_id,purchase_order_id) REFERENCES purchase_orders);
+CREATE INDEX purchase_scope ON purchase_orders(org_id,branch_id,department_id);
+CREATE INDEX sales_scope ON sales_orders(org_id,branch_id,department_id);
+CREATE INDEX invoices_scope ON invoices(org_id,branch_id);
+CREATE INDEX vendors_scope ON vendors(org_id,branch_id);
+CREATE TABLE knowledge_documents (org_id uuid NOT NULL, id uuid NOT NULL, branch_id uuid NOT NULL, department_id uuid NOT NULL, warehouse_id uuid NOT NULL, module text NOT NULL CHECK(module IN ('executive','finance','procurement','inventory','sales','vendors','approvals')), source_ref text NOT NULL, title text NOT NULL, version integer NOT NULL CHECK(version>0), revoked_at timestamptz, retain_until timestamptz NOT NULL, PRIMARY KEY(org_id,id), UNIQUE(org_id,source_ref), FOREIGN KEY(org_id,branch_id,department_id) REFERENCES departments(org_id,branch_id,id), FOREIGN KEY(org_id,branch_id,warehouse_id) REFERENCES warehouses(org_id,branch_id,id));
+CREATE TABLE knowledge_chunks (org_id uuid NOT NULL, document_id uuid NOT NULL, ordinal integer NOT NULL CHECK(ordinal>=0), content text NOT NULL, embedding vector(32) NOT NULL, embedding_version text NOT NULL, PRIMARY KEY(org_id,document_id,ordinal), FOREIGN KEY(org_id,document_id) REFERENCES knowledge_documents ON DELETE CASCADE);
+CREATE INDEX knowledge_scope ON knowledge_documents(org_id,branch_id,module);

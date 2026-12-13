@@ -1,19 +1,24 @@
 {
   "name": "@enterprisex/backend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "vitest run test/api.test.js"
+    "test": "vitest run test/api.test.js",
+    "db:migrate": "node db/migrate.js",
+    "db:seed": "node db/seed.js",
+    "test:db": "node --test test/database.test.js"
   },
   "dependencies": {
     "express": "^5.1.0",
     "zod": "^3.25.0",
     "dotenv": "^16.6.0",
     "helmet": "^8.1.0",
-    "express-rate-limit": "^8.0.0"
+    "express-rate-limit": "^8.0.0",
+    "pg": "^8.16.0",
+    "jsonwebtoken": "^9.0.2"
   },
   "devDependencies": {
     "vitest": "^3.2.7",

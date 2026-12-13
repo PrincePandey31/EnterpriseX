@@ -1,0 +1,19 @@
+name: enterprisex
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: enterprisex
+      POSTGRES_USER: enterprisex
+      POSTGRES_PASSWORD: ${ERP_DB_PASSWORD:?Set ERP_DB_PASSWORD in .env.phase2}
+    ports:
+      - '127.0.0.1:5546:5432'
+    volumes:
+      - erp_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U enterprisex -d enterprisex']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  erp_data:

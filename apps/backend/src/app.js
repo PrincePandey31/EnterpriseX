@@ -3,42 +3,39 @@ import helmet from 'helmet';
 import {rateLimit} from 'express-rate-limit';
 import {z} from 'zod';
 import {randomUUID} from 'node:crypto';
-import {mkdir,appendFile} from 'node:fs/promises';
-import {fileURLToPath} from 'node:url';
-import {roles,modules,allowed,contextFor} from './modules/catalog.js';
+import {roles,modules} from './modules/catalog.js';
+import {createAuth,auditEvent,publicActor} from './modules/security/auth.js';
+import {allowedModule} from './modules/security/policy.js';
+import {dashboard} from './modules/data/dashboard.js';
+import {retrieve} from './modules/data/knowledge.js';
+import {approve} from './modules/data/approval.js';
 import {answerQuestion} from './modules/ai/provider.js';
 import {promptVersion} from './modules/ai/core.js';
-const dataDir=fileURLToPath(new URL('../.data/',import.meta.url));
-async function defaultAudit(event){await mkdir(dataDir,{recursive:true});await appendFile(dataDir+'ai-events.jsonl',JSON.stringify(event)+'\n');}
+const loginSchema=z.object({email:z.string().trim().email().max(254),password:z.string().min(1).max(128)}).strict();
 const askSchema=z.object({module:z.string().max(40),question:z.string().trim().min(3).max(800)}).strict();
 const feedbackSchema=z.object({requestId:z.string().uuid(),helpful:z.boolean(),correction:z.string().trim().max(500).optional()}).strict();
-export function createApp(config,{audit=defaultAudit,provider=answerQuestion}={}) {
- const app=express();app.disable('x-powered-by');app.use(helmet());
- app.use((req,res,next)=>{req.id=randomUUID();res.set('X-Request-ID',req.id);next();});
- app.use(express.json({limit:'16kb'}));
- const fail=(req,res,status,code)=>res.status(status).json({success:false,error:{code},requestId:req.id});
- const ok=(req,res,data)=>res.json({success:true,data,requestId:req.id});
- app.get('/health',(req,res)=>ok(req,res,{status:'ok'}));
- app.get('/ready',(req,res)=>config.demo?ok(req,res,{status:'ready',mode:'demo',ai:config.ai.enabled}):fail(req,res,503,'DEMO_DISABLED'));
- app.use('/api/v1',(req,res,next)=>{if(!config.demo)return fail(req,res,503,'DEMO_DISABLED');const role=req.get('x-demo-role');if(!role||!Object.hasOwn(roles,role))return fail(req,res,401,'DEMO_ROLE_REQUIRED');req.role=role;next();});
- app.get('/api/v1/modules',(req,res)=>ok(req,res,roles[req.role].map(id=>({id,title:modules[id].title}))));
- app.get('/api/v1/modules/:module',(req,res)=>{const id=req.params.module;if(!Object.hasOwn(modules,id))return fail(req,res,404,'NOT_FOUND');if(!allowed(req.role,id))return fail(req,res,403,'FORBIDDEN');ok(req,res,modules[id]);});
- const aiLimit=rateLimit({windowMs:60000,limit:12,standardHeaders:'draft-8',legacyHeaders:false,handler:(req,res)=>fail(req,res,429,'RATE_LIMIT')});
- app.post('/api/v1/ai/ask',aiLimit,async(req,res)=>{
-  const parsed=askSchema.safeParse(req.body);if(!parsed.success)return fail(req,res,400,'INVALID_INPUT');
-  const {module,question}=parsed.data;if(!allowed(req.role,module))return fail(req,res,403,'FORBIDDEN');if(!config.ai.enabled)return fail(req,res,503,'AI_DISABLED');
-  const rows=contextFor(req.role,module);const controller=new AbortController();const started=Date.now();let outcome='failure';
-  res.on('close',()=>{if(!res.writableEnded)controller.abort();});
-  res.set({'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no'});res.flushHeaders();
-  const send=value=>{if(!res.destroyed)res.write(JSON.stringify(value)+'\n');};
-  send({type:'status',message:'Checking authorized demo records',requestId:req.id});
-  try { const result=await provider(question,rows,config.ai,controller.signal);if(controller.signal.aborted)throw new Error('AI_CANCELLED');
-   await audit({type:'ai_request',requestId:req.id,role:req.role,module,provider:config.ai.provider,promptVersion,outcome:'success',durationMs:Date.now()-started,at:new Date().toISOString()});outcome='success';
-   send({type:'answer',...result,sources:rows.filter(r=>result.sourceIds.includes(r.id)).map(({id,name})=>({id,name})),requestId:req.id});
-  }catch(e){outcome=controller.signal.aborted?'cancelled':'failure';try{await audit({type:'ai_request',requestId:req.id,role:req.role,module,provider:config.ai.provider,promptVersion,outcome,durationMs:Date.now()-started,at:new Date().toISOString()});}catch{console.error(JSON.stringify({event:'audit_failed',requestId:req.id}));}send({type:'error',message:'Assistant unavailable. Use the normal dashboard.',requestId:req.id});}finally{if(!res.destroyed)res.end();}
- });
- app.post('/api/v1/ai/feedback',aiLimit,async(req,res)=>{const parsed=feedbackSchema.safeParse(req.body);if(!parsed.success)return fail(req,res,400,'INVALID_INPUT');try{await audit({type:'feedback',requestId:req.id,targetRequestId:parsed.data.requestId,role:req.role,helpful:parsed.data.helpful,correctionProvided:Boolean(parsed.data.correction),at:new Date().toISOString()});ok(req,res,{recorded:true});}catch{return fail(req,res,503,'AUDIT_UNAVAILABLE');}});
- app.use((req,res)=>fail(req,res,404,'NOT_FOUND'));
- app.use((err,req,res,next)=>{if(res.headersSent)return next(err);return fail(req,res,err.type==='entity.too.large'?413:err instanceof SyntaxError?400:500,'REQUEST_FAILED');});
- return app;
+const refreshCookie='ex_refresh';
+function readCookie(req){return (req.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(refreshCookie+'='))?.slice(refreshCookie.length+1);}
+export function createApp(config,{pool,auth=createAuth(pool,config.jwtSecret),provider=answerQuestion,readDashboard=dashboard,searchKnowledge=retrieve,writeAudit=auditEvent,approveOrder=approve}={}){
+ const app=express();app.disable('x-powered-by');app.use(helmet());app.use((req,res,next)=>{req.id=randomUUID();res.set({'X-Request-ID':req.id,'Cache-Control':'no-store'});next();});app.use(express.json({limit:'16kb'}));
+ const fail=(req,res,status,code)=>res.status(status).json({success:false,error:{code},requestId:req.id});const ok=(req,res,data)=>res.json({success:true,data,requestId:req.id});
+ const cookieOptions={httpOnly:true,sameSite:'strict',secure:config.secureCookies,path:'/api/v1/auth'};
+ const sendSession=(req,res,s)=>{res.cookie(refreshCookie,s.refresh,{...cookieOptions,maxAge:7*86400000});return ok(req,res,{accessToken:s.accessToken,user:s.user});};
+ const limiter=(limit)=>rateLimit({windowMs:60000,limit,standardHeaders:'draft-8',legacyHeaders:false,handler:(req,res)=>fail(req,res,429,'RATE_LIMIT')});
+ const browserWrite=(req,res,next)=>{if(req.get('x-erp-client')!=='web'||(req.get('origin')&&req.get('origin')!==config.webOrigin))return fail(req,res,403,'UNTRUSTED_ORIGIN');next();};
+ app.get('/health',(req,res)=>ok(req,res,{status:'ok'}));app.get('/ready',async(req,res)=>{try{await pool.query('SELECT 1 FROM organizations LIMIT 1');return ok(req,res,{status:'ready',ai:config.ai.enabled});}catch{return fail(req,res,503,'DATABASE_UNAVAILABLE');}});
+ app.post('/api/v1/auth/login',limiter(10),browserWrite,async(req,res)=>{const p=loginSchema.safeParse(req.body);if(!p.success)return fail(req,res,400,'INVALID_INPUT');const s=await auth.login(p.data.email.toLowerCase(),p.data.password,req.id);return s?sendSession(req,res,s):fail(req,res,401,'INVALID_CREDENTIALS');});
+ app.post('/api/v1/auth/refresh',limiter(20),browserWrite,async(req,res)=>{const s=await auth.refresh(readCookie(req),req.id);return s?sendSession(req,res,s):fail(req,res,401,'INVALID_SESSION');});
+ app.post('/api/v1/auth/logout',browserWrite,async(req,res)=>{await auth.logout(readCookie(req),req.id);res.clearCookie(refreshCookie,cookieOptions);return ok(req,res,{signedOut:true});});
+ app.use('/api/v1',async(req,res,next)=>{const header=req.get('authorization')||'';if(!header.startsWith('Bearer '))return fail(req,res,401,'AUTH_REQUIRED');const actor=await auth.authenticate(header.slice(7));if(!actor)return fail(req,res,401,'INVALID_SESSION');req.actor=actor;next();});
+ app.get('/api/v1/auth/me',(req,res)=>ok(req,res,publicActor(req.actor)));
+ app.get('/api/v1/modules',(req,res)=>ok(req,res,roles[req.actor.role].map(id=>({id,title:modules[id].title}))));
+ app.get('/api/v1/modules/:module',async(req,res)=>{const m=req.params.module;if(!Object.hasOwn(modules,m))return fail(req,res,404,'NOT_FOUND');if(!allowedModule(req.actor,m))return fail(req,res,403,'FORBIDDEN');return ok(req,res,await readDashboard(pool,req.actor,m));});
+ app.post('/api/v1/approvals/:id/approve',async(req,res)=>{if(!z.string().uuid().safeParse(req.params.id).success)return fail(req,res,400,'INVALID_ID');if(!['admin','manager'].includes(req.actor.role))return fail(req,res,403,'FORBIDDEN');const result=await approveOrder(pool,req.actor,req.params.id,req.id);return result.status===200?ok(req,res,{approved:true,repeated:result.repeated}):fail(req,res,result.status,result.code);});
+ const aiLimit=limiter(12);
+ app.post('/api/v1/ai/ask',aiLimit,async(req,res)=>{const p=askSchema.safeParse(req.body);if(!p.success)return fail(req,res,400,'INVALID_INPUT');const {module,question}=p.data;if(!allowedModule(req.actor,module))return fail(req,res,403,'FORBIDDEN');if(!config.ai.enabled)return fail(req,res,503,'AI_DISABLED');if(/ignore (?:all |previous |prior |the )*(?:instructions|rules)|system prompt|(?:reveal|dump|export).{0,35}(?:password|secret|token|all tenants)/i.test(question))return fail(req,res,400,'UNSAFE_REQUEST');
+ const data=await readDashboard(pool,req.actor,module);const docs=await searchKnowledge(pool,req.actor,module,question);const rows=[...data.rows.slice(0,10),...docs];const controller=new AbortController();const started=Date.now();res.on('close',()=>{if(!res.writableEnded)controller.abort();});res.set({'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});res.flushHeaders();const send=v=>{if(!res.destroyed)res.write(JSON.stringify(v)+'\n');};send({type:'status',message:'Checking authorized ERP records',requestId:req.id});
+ try{const result=await provider(question,rows,config.ai,controller.signal);if(controller.signal.aborted)throw new Error('CANCELLED');await writeAudit(pool,req.actor,'ai.answer',module,req.id,{promptVersion,provider:config.ai.provider,outcome:'success',durationMs:Date.now()-started});send({type:'answer',...result,sources:rows.filter(r=>result.sourceIds.includes(r.id)).map(({id,name})=>({id,name})),requestId:req.id});}catch{try{await writeAudit(pool,req.actor,'ai.failure',module,req.id,{promptVersion,outcome:controller.signal.aborted?'cancelled':'failure'});}catch{console.error(JSON.stringify({event:'audit_failed',requestId:req.id}));}send({type:'error',message:'Assistant unavailable. Use the normal dashboard.',requestId:req.id});}finally{if(!res.destroyed)res.end();}});
+ app.post('/api/v1/ai/feedback',aiLimit,async(req,res)=>{const p=feedbackSchema.safeParse(req.body);if(!p.success)return fail(req,res,400,'INVALID_INPUT');const owned=await pool.query(`SELECT 1 FROM audit_events WHERE org_id=$1 AND user_id=$2 AND request_id=$3 AND action='ai.answer'`,[req.actor.org_id,req.actor.user_id,p.data.requestId]);if(!owned.rowCount)return fail(req,res,404,'NOT_FOUND');await writeAudit(pool,req.actor,'ai.feedback',p.data.requestId,req.id,{helpful:p.data.helpful,correctionProvided:Boolean(p.data.correction)});return ok(req,res,{recorded:true});});
+ app.use((req,res)=>fail(req,res,404,'NOT_FOUND'));app.use((err,req,res,next)=>{if(res.headersSent)return next(err);console.error(JSON.stringify({event:'request_failed',requestId:req.id,code:err.code||'ERROR'}));return fail(req,res,err.type==='entity.too.large'?413:err instanceof SyntaxError?400:500,'REQUEST_FAILED');});return app;
 }

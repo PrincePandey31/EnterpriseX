@@ -1,3 +1,19 @@
+# EnterpriseX — Integrated ERP
+
+Current development: Phase 2 of 8. This is a synthetic, local assessment implementation. No real payments or financial data.
+
+## Run Phase 2
+
+See [setup instructions](docs/phase-2-setup.md) and [assessment notes](docs/assessments/phase-2.md). Start PostgreSQL with `docker compose --env-file .env.phase2 -f compose.phase2.yml up -d --wait`, then `npm run db:migrate` and `npm run db:seed`. Start `npm run dev:api` and `npm run dev:web` in separate terminals. Open http://localhost:3000. Use seeded accounts and the generated local demo password in backend `.env`.
+
+The previous demo role header is no longer accepted. Access uses JWT, rotating refresh sessions and database-backed scopes. PostgreSQL stores business data; pgvector retrieval currently uses fixture embeddings. Core workflows do not need a hosted LLM.
+
+Run `npm run test:core`, `npm test`, `npm run test:db`, `npm run typecheck`, `npm run build`. Never commit environment files, credentials or private data.
+
+## Phase 1 historical notes
+
+The following describes the original Phase 1 prototype, not the current authentication or setup.
+
 # EnterpriseX
 
 EnterpriseX is an educational ERP platform for connected procurement, finance, inventory, sales, vendor management and approvals. Phase 1 establishes the local user interface and modular read-only API. It uses synthetic fixtures; no actual purchase, stock or accounting transaction is posted yet.

@@ -8,3 +8,6 @@ coverage/
 *.tsbuildinfo
 *.log
 .npm-cache/
+
+.phase-backups/
+!.env.phase2.example

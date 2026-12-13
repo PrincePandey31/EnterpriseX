@@ -1,5 +1,7 @@
 import {createApp} from './app.js';
 import {config} from './config.js';
-if (!config.demo) { console.error('Phase 1 is local demo only. Set DEMO_MODE=true outside production.'); process.exit(1); }
-const server=createApp(config).listen(config.port,config.host,()=>console.log(`EnterpriseX API: http://${config.host}:${config.port}`));
-for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>server.close(()=>process.exit(0)));
+import {connect} from './modules/data/db.js';
+const pool=connect(config.databaseUrl);pool.on('error',()=>console.error('Database connection lost'));
+if(process.env.NODE_ENV==='production'&&!config.secureCookies)throw new Error('Production requires HTTPS cookies');
+const server=createApp(config,{pool}).listen(config.port,config.host,()=>console.log(`EnterpriseX API: http://${config.host}:${config.port}`));
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>server.close(async()=>{await pool.end();process.exit(0);}));

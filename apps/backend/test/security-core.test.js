@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {hashPassword,verifyPassword,newRefresh,digest} from '../src/modules/security/crypto.js';
+import {allowedModule,canApprove,scope} from '../src/modules/security/policy.js';
+import {embed,chunk} from '../src/modules/data/knowledge.js';
+const actor={org_id:'a',role:'manager',branch_id:'b',department_id:'d',warehouse_id:'w',approval_limit:'5000000'};
+const order={org_id:'a',branch_id:'b',department_id:'d',total_minor:'5000000'};
+test('password hashing rejects wrong password',async()=>{const h=await hashPassword('correct password');assert.ok(await verifyPassword('correct password',h));assert.equal(await verifyPassword('wrong',h),false);assert.notEqual(h,await hashPassword('correct password'));});
+test('refresh tokens random and hashed',()=>{const a=newRefresh(),b=newRefresh();assert.notEqual(a,b);assert.equal(digest(a).length,64);});
+test('approval enforces tenant, branch, department, role and limit',()=>{assert.ok(canApprove(actor,order));for(const changes of [{org_id:'other'},{branch_id:'other'},{department_id:'other'},{total_minor:'5000001'}])assert.equal(canApprove(actor,{...order,...changes}),false);assert.equal(canApprove({...actor,role:'procurement'},order),false);});
+test('warehouse and admin scopes',()=>{assert.deepEqual(scope({...actor,role:'warehouse'},'s','warehouse').values,['a','w']);assert.deepEqual(scope({...actor,role:'admin'},'s').values,['a']);assert.equal(allowedModule({...actor,role:'warehouse'},'finance'),false);});
+test('deterministic fixture embedding and chunks',()=>{assert.deepEqual(embed('purchase order'),embed('Purchase Order'));assert.equal(embed('purchase').length,32);assert.equal(chunk(Array(190).fill('word').join(' ')).length,3);});
